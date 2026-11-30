@@ -14,8 +14,10 @@ Every page of this website is a Python file written by the students of the cours
 
 **Run it on your laptop:** `pip install -r requirements.txt`, then `streamlit run app.py`.
 
-**Add your group's page:** open your project's folder (`groups_9_10/` for classes 9+10) → *Add file → Create new file* → name it `w01_groupN_<module>.py`
-(or `..._page.py`) → paste your code → *Propose changes* → *Create pull request*. After the merge the page is online in about a minute.
+**Add your group's page:** first **Fork** this repository (top right; already have a fork → *Sync fork → Update branch*). In **your fork** open
+your project's folder (`groups_9_10/` for classes 9+10) → *Add file → Create new file* → name it `w01_groupN_<module>.py` (or `..._page.py`) →
+paste your code → *Commit changes*. Then *Contribute → Open pull request*. After the merge the page is online in about a minute.
+(Don't use *Create new file* directly in this repository - GitHub's "Fork this repository" button there fails.)
 
 🔒 The site is public: first names only.
 

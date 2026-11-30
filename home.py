@@ -72,8 +72,9 @@ with st.expander("🛠️ How is this website built? (for the students)"):
 - `app.py` builds the menu: every file `groups_9_10/w01_groupN_page.py` (classes 9+10) or `groups/w01_groupN_page.py`
   (classes 7+8) becomes a page - the same for `w03`.
 - Each group adds **two files** to its project's folder: its module (the class) and its page.
-  On GitHub: open the folder → **Add file → Create new file** → paste → **Propose changes** →
-  **Create pull request**. The instructor merges it - and the page is online.
+  On GitHub: **Fork** the repository first (or **Sync fork** if you have one) → in *your* fork open the folder →
+  **Add file → Create new file** → paste → **Commit changes** → **Contribute → Open pull request**.
+  The instructor merges it - and the page is online.
 - The data (`data/`) and the helper module `ml_base.py` are shared by all pages.
 - 🔒 This website is **public**: first names only, no surnames, no e-mail addresses.
 """
