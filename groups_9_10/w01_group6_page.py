@@ -1,3 +1,4 @@
+"""Group 6 - More data or a bigger network?
 """More data or a bigger network?
 
 Card 6 of classes 9+10. Our page follows the class plan:
