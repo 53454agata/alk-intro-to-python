@@ -1,6 +1,6 @@
 """Group 1 (w01) - forecast: can we forecast tomorrow's sales from the weekday (and the weather)?
 
-Authors: <first names>
+Authors: Ege, Filip, Mati (Mateusz)
 """
 import numpy as np
 import pandas as pd

@@ -13,7 +13,7 @@ MODELS = {
 }
 
 st.title("🔮 Can we forecast tomorrow's sales?")
-st.caption("Card 1 · Team: <first names only>")
+st.caption("Card 1 · Team: Ege, Filip, Mati (Mateusz)")
 
 daily = load_daily()
 train, test = time_split(daily)                      # train = Dec 2010 - Sep 2011, test = Oct - Dec 2011
