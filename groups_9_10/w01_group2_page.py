@@ -1,5 +1,4 @@
 """Group 2 - Can tuning make our return model better?"""
-"""Group 0 - <the board's question, short>"""
 import streamlit as st
 
 from ml_base import load_digits_table, load_customers, load_titanic, load_daily, load_cars, time_split, show_digit
