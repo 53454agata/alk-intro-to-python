@@ -1,4 +1,4 @@
-%%writefile groups_9_10/w01_group0_page.py
+
 """Group 0 - <the board's question, short>"""
 import streamlit as st
 
