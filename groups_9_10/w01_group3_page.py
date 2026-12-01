@@ -1,4 +1,3 @@
-%%writefile groups_9_10/w01_group3_page.py
 """Group 3 - How long should a neural network learn?"""
 import pandas as pd
 import streamlit as st
