@@ -1,135 +1,66 @@
-"""Group 2 (w01) - svm_tuner: can tuning an SVM beat last week's return model (logistic regression)?
+"""Group 2 - Can tuning make our return model better?"""
+import streamlit as st
 
-Authors: Ege, Maksym, Antek
-"""
-import numbers
+from ml_base import load_customers
+from w01_group2_svm_tuner import ReturnTuner          # <- OUR module and OUR class
 
-import numpy as np
-import pandas as pd
-from sklearn.dummy import DummyClassifier
-from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import GridSearchCV, train_test_split
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
-from sklearn.svm import SVC
-
-from ml_base import Analysis
-
-FEATURES = ("orders", "revenue", "recency_days", "tenure_days", "products")
+st.title("🎛️ Can tuning make our return model better?")
+st.caption("Card 2 · Team: Ege, Maksym, Antek")
 
 
-class ReturnTuner(Analysis):
-    """Tune an SVM (C and gamma) that predicts if a customer comes back, and compare it honestly.
+@st.cache_resource                                     # 80 SVMs (~10 s) are trained ONCE - not on every click
+def get_tuner():
+    return ReturnTuner(load_customers()).fit()
 
-    Target: `returned` (1 = bought again Sep - Dec 2011). Features are log1p-transformed (long tails),
-    then scaled inside the pipeline. Settings are chosen by 5-fold cross-validation on the TRAINING
-    part only; the test part (25%) is used once, in best().
 
-    Usage:
-        tuner = ReturnTuner(customers).fit()
-        tuner.results_                 # grid of CV accuracies: rows C, columns gamma
-        tuner.best()                   # winner vs logistic regression vs baseline on the test part
-        tuner.accuracy(C=1, gamma=0.1) # CV accuracy of one setting
-    """
-    required_columns = ["returned"]
+with st.spinner("Tuning 16 settings x 5 folds = 80 SVMs (only the first visit)..."):
+    tuner = get_tuner()
+best = tuner.best()
 
-    def __init__(self, customers, features=FEATURES, C_values=(0.1, 1, 10, 100),
-                 gamma_values=(0.01, 0.1, 1, 10)):
-        """
-        Args:
-            customers (pd.DataFrame): load_customers() - must have `returned` and every feature
-            features (tuple of str): the columns used as X
-            C_values, gamma_values (tuple of numbers > 0): the grid to search
+st.header("1️⃣ What we built")
+st.markdown(f"""
+`ReturnTuner(customers, features, C_values, gamma_values)` - predicts if a customer **comes back** (Sep - Dec 2011)
+from `orders`, `revenue`, `recency_days`, `tenure_days`, `products` (log1p, then scaled).
+`.fit()` → tries every **C × gamma** of an SVM with 5-fold cross-validation on the **training** customers ·
+`.best()` → the winner on the **{len(tuner.X_test_)} test customers**, next to a logistic regression and the baseline ·
+`.accuracy(C, gamma)` → the CV accuracy of one setting.
+""")
 
-        Raises:
-            TypeError: customers is not a DataFrame (from Analysis)
-            ValueError: `returned` or a feature is not a column; empty feature list;
-                        a C or gamma value that is not a positive number
-        """
-        super().__init__(customers)            # FIRST: checks of Analysis + self.data + self.results_ = None
-        features = tuple(features)
-        if not features:
-            raise ValueError("features must contain at least one column")
-        missing = [f for f in features if f not in self.data.columns]
-        if missing:
-            raise ValueError(f"unknown feature(s) {missing}; columns are {list(self.data.columns)}")
-        for name, values in (("C_values", C_values), ("gamma_values", gamma_values)):
-            if not values or any(isinstance(v, bool) or not isinstance(v, numbers.Real) or v <= 0
-                                 for v in values):
-                raise ValueError(f"{name} must be a non-empty list of positive numbers, got {values!r}")
-        self.features = features
-        self.C_values = tuple(C_values)
-        self.gamma_values = tuple(gamma_values)
+st.header("2️⃣ Our answer to the board")
+col1, col2, col3 = st.columns(3)
+col1.metric(f"Tuned SVM (C={best['C']:g}, gamma={best['gamma']:g})", f"{best['test_accuracy']:.1%}",
+            f"{(best['test_accuracy'] - best['logistic_accuracy']) * 100:+.1f} pts vs logistic")
+col2.metric("Logistic regression (last week)", f"{best['logistic_accuracy']:.1%}")
+col3.metric("Baseline: everybody comes back", f"{best['baseline_accuracy']:.1%}")
 
-    def fit(self):
-        """Grid-search C x gamma with 5-fold CV on the training part.
+st.markdown(f"""
+**Tuning bought almost nothing.** The tuned SVM is only **{(best['test_accuracy'] - best['logistic_accuracy']) * 100:.1f} points**
+better than the logistic regression on the test part - that is about **{round((best['test_accuracy'] - best['logistic_accuracy']) * len(tuner.X_test_))} customers**
+out of {len(tuner.X_test_)} - while the cross-validation score wobbles by **± {tuner.noise() * 100:.1f} points** between folds.
+The difference is **smaller than the noise**: keep the simple logistic regression.
+""")
 
-        X = np.log1p(features), y = returned; train_test_split(test_size=0.25, random_state=0).
-        Keeps the GridSearchCV in self.search_ and the test part in self.X_test_, self.y_test_.
-        self.results_ = DataFrame of mean CV accuracies: index C, columns gamma (3 decimals).
-        Returns self.
-        """
-        X = np.log1p(self.data[list(self.features)])
-        y = self.data["returned"]
-        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
-        self.X_train_, self.X_test_, self.y_train_, self.y_test_ = X_train, X_test, y_train, y_test
+st.subheader("The grid: mean CV accuracy (rows C, columns gamma)")
+st.dataframe(tuner.results_.style.format("{:.3f}").background_gradient(cmap="Greens", axis=None))
+st.caption("Big gamma (10) = every customer gets their own little 'bubble' → the SVM memorises the training "
+           "customers and the CV accuracy drops to ~60%, close to the baseline. That is overfitting.")
 
-        grid = {"svc__C": list(self.C_values), "svc__gamma": list(self.gamma_values)}
-        self.search_ = GridSearchCV(make_pipeline(StandardScaler(), SVC()), grid, cv=5)
-        self.search_.fit(X_train, y_train)
+st.header("🎛️ Try it yourself")
+left, right = st.columns(2)
+C = left.select_slider("C (how hard the SVM tries to fit every training customer)",
+                       options=list(tuner.C_values), value=1)
+gamma = right.select_slider("gamma (how small each customer's area of influence is)",
+                            options=list(tuner.gamma_values), value=0.1)
+acc = tuner.accuracy(C, gamma)
+st.metric(f"CV accuracy with C={C:g}, gamma={gamma:g}", f"{acc:.1%}",
+          f"{(acc - best['baseline_accuracy']) * 100:+.1f} pts vs baseline")
 
-        cv = pd.DataFrame(self.search_.cv_results_)
-        table = cv.pivot_table(index="param_svc__C", columns="param_svc__gamma", values="mean_test_score")
-        table.index.name, table.columns.name = "C", "gamma"
-        self.results_ = table.round(3)
-        return self
-
-    def best(self):
-        """The winner next to a simple model and the baseline - all on the SAME test part.
-
-        Returns:
-            dict: {"C", "gamma": the best setting (by CV),
-                   "cv_accuracy": its mean CV accuracy,
-                   "test_accuracy": its accuracy on the test part (used once),
-                   "logistic_accuracy": scaled LogisticRegression on the same split,
-                   "baseline_accuracy": DummyClassifier (always the most frequent answer)}
-            accuracies rounded to 3 decimals
-
-        Raises:
-            RuntimeError: if fit() was not called
-        """
-        self.check_fitted()
-        logistic = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000))
-        logistic.fit(self.X_train_, self.y_train_)
-        baseline = DummyClassifier().fit(self.X_train_, self.y_train_)
-        params = self.search_.best_params_
-        return {
-            "C": params["svc__C"],
-            "gamma": params["svc__gamma"],
-            "cv_accuracy": round(float(self.search_.best_score_), 3),
-            "test_accuracy": round(float(self.search_.score(self.X_test_, self.y_test_)), 3),
-            "logistic_accuracy": round(float(logistic.score(self.X_test_, self.y_test_)), 3),
-            "baseline_accuracy": round(float(baseline.score(self.X_test_, self.y_test_)), 3),
-        }
-
-    def noise(self):
-        """The std of the 5 CV scores of the best setting (3 decimals) - how much the CV accuracy wobbles.
-
-        Raises:
-            RuntimeError: if fit() was not called
-        """
-        self.check_fitted()
-        return round(float(self.search_.cv_results_["std_test_score"][self.search_.best_index_]), 3)
-
-    def accuracy(self, C, gamma):
-        """The mean CV accuracy (3 decimals) of one setting of the grid.
-
-        Raises:
-            RuntimeError: if fit() was not called
-            ValueError: C or gamma is not in the grid
-        """
-        self.check_fitted()
-        if C not in self.results_.index or gamma not in self.results_.columns:
-            raise ValueError(f"(C={C!r}, gamma={gamma!r}) is not in the grid: "
-                             f"C in {list(self.C_values)}, gamma in {list(self.gamma_values)}")
-        return float(self.results_.loc[C, gamma])
+st.header("3️⃣ Is our number real? + what the AI got wrong")
+st.markdown(f"""
+- **The gain is within the noise:** {(best['test_accuracy'] - best['logistic_accuracy']) * 100:.1f} points on {len(tuner.X_test_)} test
+  customers vs a CV std of {tuner.noise() * 100:.1f} points - another random split could easily reverse the order.
+- The **best setting** was chosen on the CV of the training part; the CV accuracy of the winner is slightly optimistic,
+  because we picked the maximum of 16 noisy numbers. The test score is the honest one (used once).
+- **AI:** the AI assumed the baseline was "nobody comes back" - but 58% of our customers DO return, so the
+  baseline is "everybody comes back". Our hand-check test caught it.
+""")
